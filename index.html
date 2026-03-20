@@ -12,8 +12,8 @@
     <!-- config for our rust wasm binary. go to https://trunkrs.dev/assets/#rust for more customization -->
     
 <script type="module">
-import init, * as bindings from '/egf.js';
-const wasm = await init({ module_or_path: '/egf_bg.wasm' });
+import init, * as bindings from '/random-graph-viz/egf.js';
+const wasm = await init({ module_or_path: '/random-graph-viz/egf_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -23,9 +23,9 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
     <!-- this is the base url relative to which other urls will be constructed. trunk will insert this from the public-url option -->
-    <base href="/" />
+    <base href="/random-graph-viz/" />
 
-    <link rel="icon" href="/favicon.ico" integrity="sha384-jNOAE6jgE03LznIulCTVP6BH4NrTuROFjP9wj8bV1UUMJKtZAvstFpIAP3PDcFpx"/>
+    <link rel="icon" href="/random-graph-viz/favicon.ico" integrity="sha384-jNOAE6jgE03LznIulCTVP6BH4NrTuROFjP9wj8bV1UUMJKtZAvstFpIAP3PDcFpx"/>
 
 
     
@@ -127,7 +127,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
             }
         }
     </style>
-<link rel="modulepreload" href="/egf.js" crossorigin="anonymous" integrity="sha384-cTyQS8knRc1Kv53K4CMQY6yGtcXCUTSoinulmtguinQgP0dtEyCeaGReph2AlZt+"><link rel="preload" href="/egf_bg.wasm" crossorigin="anonymous" integrity="sha384-1A0E0ewcMfZl6K/xRdougFclctcvYL7p12jL+2K5fBTz89ou5IIQ7Pdwz3XJ1s8S" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/random-graph-viz/egf.js" crossorigin="anonymous" integrity="sha384-cTyQS8knRc1Kv53K4CMQY6yGtcXCUTSoinulmtguinQgP0dtEyCeaGReph2AlZt+"><link rel="preload" href="/random-graph-viz/egf_bg.wasm" crossorigin="anonymous" integrity="sha384-1A0E0ewcMfZl6K/xRdougFclctcvYL7p12jL+2K5fBTz89ou5IIQ7Pdwz3XJ1s8S" as="fetch" type="application/wasm"></head>
 
 <body>
     <!-- The WASM code will resize the canvas dynamically -->
