@@ -1,152 +1,1078 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" content="text/html; charset=utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Graph Viz</title>
-    <base href="/" />
-<link rel="modulepreload" href="/random-graph-viz/iced-graph-439fb5a5f67b1721.js" crossorigin="anonymous" integrity="sha384-E9hMTlFOtiAGT3U6PqZBMkuig/yv9Wm4TSJ4icgeO/AxsxIIkSPmpbpFLx70OGiU"><link rel="preload" href="/random-graph-viz/iced-graph-439fb5a5f67b1721_bg.wasm" crossorigin="anonymous" integrity="sha384-DnfD47X4NfoJz3lKLmYnjXg1VnKLxvOiqdpsecTpvV0IzU/FttSPC5c/td9KUrF1" as="fetch" type="application/wasm"></head>
-<body style="margin: 0; padding: 0; width:100%; height:100svh">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Graph Algorithms</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f9;
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+        .header { margin-bottom: 15px; }
+        .header p { margin: 5px 0; color: #555; }
+        .kbd { background: #eee; padding: 2px 5px; border-radius: 4px; border: 1px solid #ccc; font-size: 0.9em;}
 
-<script type="module">
-import init, * as bindings from '/random-graph-viz/iced-graph-439fb5a5f67b1721.js';
-const wasm = await init({ module_or_path: '/random-graph-viz/iced-graph-439fb5a5f67b1721_bg.wasm' });
-
-
-window.wasmBindings = bindings;
-
-
-dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
-
-</script>
-<script>"use strict";
-
-(function () {
-
-    const address = '{{__TRUNK_ADDRESS__}}';
-    const base = '{{__TRUNK_WS_BASE__}}';
-    let protocol = '';
-    protocol =
-        protocol
-            ? protocol
-            : window.location.protocol === 'https:'
-                ? 'wss'
-                : 'ws';
-    const url = protocol + '://' + address + base + '.well-known/trunk/ws';
-
-    class Overlay {
-        constructor() {
-            // create an overlay
-            this._overlay = document.createElement("div");
-            const style = this._overlay.style;
-            style.height = "100vh";
-            style.width = "100vw";
-            style.position = "fixed";
-            style.top = "0";
-            style.left = "0";
-            style.backgroundColor = "rgba(222, 222, 222, 0.5)";
-            style.fontFamily = "sans-serif";
-            // not sure that's the right approach
-            style.zIndex = "1000000";
-            style.backdropFilter = "blur(1rem)";
-
-            const container = document.createElement("div");
-            // center it
-            container.style.position = "absolute";
-            container.style.top = "30%";
-            container.style.left = "15%";
-            container.style.maxWidth = "85%";
-
-            this._title = document.createElement("div");
-            this._title.innerText = "Build failure";
-            this._title.style.paddingBottom = "2rem";
-            this._title.style.fontSize = "2.5rem";
-
-            this._message = document.createElement("div");
-            this._message.style.whiteSpace = "pre-wrap";
-
-            const icon= document.createElement("div");
-            icon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#dc3545" viewBox="0 0 16 16"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>';
-            this._title.prepend(icon);
-
-            container.append(this._title, this._message);
-            this._overlay.append(container);
-
-            this._inject();
-            window.setInterval(() => {
-                this._inject();
-            }, 250);
+        .workspace {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            min-height: 0;
         }
 
-        set reason(reason) {
-            this._message.textContent = reason;
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
         }
 
-        _inject() {
-            if (!this._overlay.isConnected) {
-                // prepend it
-                document.body?.prepend(this._overlay);
-            }
+        .panel-title {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
+        .canvas-container {
+            flex: 1;
+            border: 1px solid #eee;
+            background: #fafafa;
+            border-radius: 4px;
+            position: relative;
+            min-height: 300px;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .slider-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        select { padding: 5px; font-size: 1em; border-radius: 4px; }
+
+        .log-container {
+            margin-top: 15px;
+            height: 150px;
+            background: #222;
+            color: #4af626;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+            overflow-y: auto;
+            border: 1px solid #444;
+        }
+
+        .log-entry {
+            padding: 3px 6px;
+            margin-bottom: 2px;
+            border-radius: 2px;
+            transition: all 0.1s ease;
+            color: #666;
+        }
+
+        .log-entry.active {
+            font-weight: bold;
+            color: #fff;
+            background: #3a3a3a;
+            border-left: 4px solid #4af626;
+            padding-left: 2px;
+        }
+
+        .management-section {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 6px 12px;
+            font-size: 0.9em;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            background: #f8f9fa;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .btn:hover { background: #e2e6ea; }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border-color: #dc3545;
+        }
+        .btn-danger:hover { background: #bd2130; border-color: #b21f2d; }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        .btn-primary:hover { background: #0069d9; border-color: #0062cc; }
+        .file-label {
+            display: inline-block;
+            font-size: 0.85em;
+            margin-top: 5px;
+            color: #444;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>Graph Algorithm Visualizer</h2>
+        <p>
+            <strong>Edit Mode:</strong>
+            <span class="kbd">Left Click</span> empty space to add node.
+            <span class="kbd">Left Drag</span> to move nodes.
+            <span class="kbd">Right Click</span> node A then node B to add a directed edge.
+        </p>
+    </div>
+
+    <div class="workspace">
+        <div class="panel">
+            <h3 class="panel-title">
+                Editable Graph
+                <button id="btnClearGraph" class="btn btn-danger" style="margin: 0;">Clear Canvas</button>
+            </h3>
+            <div class="canvas-container" id="left-container">
+                <canvas id="editableCanvas"></canvas>
+            </div>
+            <div class="management-section">
+                <h4>Data Input / Output</h4>
+                <textarea id="jsonInput" rows="2" style="width:100%; box-sizing:border-box; margin-bottom: 5px;" placeholder="Paste Adjacency Matrix or List JSON here..."></textarea>
+                <div style="margin-bottom: 8px;">
+                    <button id="btnLoadMatrix" class="btn">Load Adj Matrix Json</button>
+                    <button id="btnLoadList" class="btn">Load Adj List Json</button>
+                    <button id="btnExportMatrix" class="btn btn-primary">Export Adjacency Matrix</button>
+                </div>
+                <div>
+                    <label class="file-label"><strong>Upload matrix file:</strong></label>
+                    <input type="file" id="fileInput" accept=".json">
+                </div>
+                <div id="importError" style="color: red; font-size: 12px; margin-top: 5px;"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3 class="panel-title">
+                Algorithm Output
+                <span id="step-counter" style="font-size: 0.8em; color: #666;">Step: 0</span>
+            </h3>
+
+            <div class="canvas-container" id="right-container">
+                <canvas id="algoCanvas"></canvas>
+            </div>
+
+            <div class="controls">
+                <div class="slider-row">
+                    <select id="algo-select">
+                        <option value="sugiyama">Sugiyama Layout</option>
+                        <option value="dijkstra">Dijkstra's Algorithm</option>
+                    </select>
+
+                    <div class="slider-container">
+                        <input type="range" id="stepSlider" min="0" max="0" value="0" list="stepticks">
+                        <datalist id="stepticks"></datalist>
+                    </div>
+
+                    <button id="stepForwardBtn" class="btn" style="margin:0;">Next Step</button>
+                </div>
+            </div>
+
+            <div class="log-container" id="log-output"></div>
+        </div>
+    </div>
+
+    <script>
+const jsonInput = document.getElementById('jsonInput');
+const errorDisplay = document.getElementById('importError');
+const btnLoadMatrix = document.getElementById('btnLoadMatrix');
+const btnLoadList = document.getElementById('btnLoadList');
+const btnClearGraph = document.getElementById('btnClearGraph');
+const btnExportMatrix = document.getElementById('btnExportMatrix');
+const fileInput = document.getElementById('fileInput');
+
+btnClearGraph.addEventListener('click', () => {
+    errorDisplay.textContent = "";
+    editableGraph.nodes = [];
+    editableGraph.edges = [];
+    editableGraph.nextNodeId = 1;
+    editableGraph._triggerChange();
+});
+
+btnExportMatrix.addEventListener('click', () => {
+    errorDisplay.textContent = "";
+    const nodes = editableGraph.nodes;
+    const edges = editableGraph.edges;
+    const n = nodes.length;
+
+    if (n === 0) {
+        errorDisplay.textContent = "Graph is empty. Create a graph before exporting.";
+        return;
     }
 
-    class Client {
-        constructor(url) {
-            this.url = url;
-            this.poll_interval = 5000;
-            this._overlay = null;
-        }
+    const idToIndexMap = {};
+    nodes.forEach((node, idx) => {
+        idToIndexMap[node.id] = idx;
+    });
 
-        start() {
-            const ws = new WebSocket(this.url);
-            ws.onmessage = (ev) => {
-                const msg = JSON.parse(ev.data);
-                switch (msg.type) {
-                    case "reload":
-                        this.reload();
-                        break;
-                    case "buildFailure":
-                        this.buildFailure(msg.data)
-                        break;
+    const matrix = Array.from({ length: n }, () => Array(n).fill(0));
+
+    edges.forEach(edge => {
+        const sourceIndex = idToIndexMap[edge.sourceId];
+        const targetIndex = idToIndexMap[edge.targetId];
+        if (sourceIndex !== undefined && targetIndex !== undefined) {
+            matrix[sourceIndex][targetIndex] = 1;
+        }
+    });
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(matrix, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", "graph.json");
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+});
+
+fileInput.addEventListener('change', (e) => {
+    errorDisplay.textContent = "";
+    const uploadedFile = e.target.files[0];
+    if (!uploadedFile) return;
+
+    const fileReader = new FileReader();
+    fileReader.onload = function(event) {
+        try {
+            const rawContent = event.target.result;
+            loadGraphFromMatrix(rawContent, editCanvas.width, editCanvas.height);
+            fileInput.value = "";
+        } catch (error) {
+            errorDisplay.textContent = "Error parsing file. Ensure it contains a valid 2D JSON matrix.";
+            console.error("File Read Error:", error);
+        }
+    };
+    fileReader.readAsText(uploadedFile);
+});
+
+btnLoadMatrix.addEventListener('click', () => {
+    errorDisplay.textContent = "";
+    try {
+        const jsonString = jsonInput.value;
+        loadGraphFromMatrix(jsonString, editCanvas.width, editCanvas.height);
+    } catch (error) {
+        errorDisplay.textContent = "Invalid Matrix JSON. Make sure it's a 2D array.";
+        console.error("Import Error:", error);
+    }
+});
+
+btnLoadList.addEventListener('click', () => {
+    errorDisplay.textContent = "";
+    try {
+        const jsonString = jsonInput.value;
+        loadGraphFromAdjList(jsonString, editCanvas.width, editCanvas.height);
+    } catch (error) {
+        errorDisplay.textContent = "Invalid List JSON. Make sure it's an object with array values.";
+        console.error("Import Error:", error);
+    }
+});
+
+class Graph {
+    constructor(editable = false, on_change = null) {
+        this.nodes = [];
+        this.edges = [];
+        this.editable = editable;
+        this.on_change = on_change;
+        this.nextNodeId = 1;
+
+        this.drawingEdgeFrom = null;
+        this.draggedNode = null;
+        this.mousePos = { x: 0, y: 0 };
+    }
+
+    addNode(x, y, label = null) {
+        const id = this.nextNodeId++;
+        this.nodes.push({ id, x, y, label: label || String(id), hidden: false, color: '#fff', textColor: '#333', radius: 20 });
+        this._triggerChange();
+        return id;
+    }
+
+    addEdge(sourceId, targetId, color = '#555', width = 2) {
+        if (sourceId === targetId) return;
+        const exists = this.edges.find(e => e.sourceId === sourceId && e.targetId === targetId);
+        if (!exists) {
+            this.edges.push({ sourceId, targetId, color, width });
+            this._triggerChange();
+        }
+    }
+
+    _triggerChange() {
+        if (this.on_change && typeof this.on_change === 'function') {
+            this.on_change(this);
+        }
+    }
+
+    getNode(id) { return this.nodes.find(n => n.id === id); }
+
+    getNodeAt(x, y) {
+        for (let i = this.nodes.length - 1; i >= 0; i--) {
+            const node = this.nodes[i];
+            if (node.hidden) continue;
+            const dx = node.x - x, dy = node.y - y;
+            if (dx * dx + dy * dy <= node.radius * node.radius) return node;
+        }
+        return null;
+    }
+
+    draw(canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (const edge of this.edges) {
+            const source = this.getNode(edge.sourceId);
+            const target = this.getNode(edge.targetId);
+            if (!source || !target || source.hidden || target.hidden) continue;
+
+            ctx.strokeStyle = edge.color || '#555';
+            ctx.lineWidth = edge.width || 2;
+            ctx.beginPath();
+
+            if (edge.path && edge.path.length > 2) {
+                ctx.moveTo(edge.path[0].x, edge.path[0].y);
+                for (let i = 1; i < edge.path.length - 2; i++) {
+                    const xc = (edge.path[i].x + edge.path[i + 1].x) / 2;
+                    const yc = (edge.path[i].y + edge.path[i + 1].y) / 2;
+                    ctx.quadraticCurveTo(edge.path[i].x, edge.path[i].y, xc, yc);
                 }
-            };
-            ws.onclose = () => this.onclose();
-        }
-
-        onclose() {
-            window.setTimeout(
-                () => {
-                    // when we successfully reconnect, we'll force a
-                    // reload (since we presumably lost connection to
-                    // trunk due to it being killed, so it will have
-                    // rebuilt on restart)
-                    const ws = new WebSocket(this.url);
-                    ws.onopen = () => window.location.reload();
-                    ws.onclose = () => this.onclose();
-                },
-                this.poll_interval);
-        }
-
-        reload() {
-            window.location.reload();
-        }
-
-        buildFailure({reason}) {
-            // also log the console
-            console.error("Build failed:", reason);
-
-            console.debug("Overlay", this._overlay);
-
-            if (!this._overlay) {
-                this._overlay = new Overlay();
+                ctx.quadraticCurveTo(
+                    edge.path[edge.path.length - 2].x,
+                    edge.path[edge.path.length - 2].y,
+                    edge.path[edge.path.length - 1].x,
+                    edge.path[edge.path.length - 1].y
+                );
+                ctx.stroke();
+            } else {
+                ctx.moveTo(source.x, source.y);
+                ctx.lineTo(target.x, target.y);
+                ctx.stroke();
             }
-            this._overlay.reason = reason;
+
+            let angle, arrowX, arrowY;
+            const targetRadius = target.radius || 0;
+
+            if (edge.path && edge.path.length >= 2) {
+                const last = edge.path[edge.path.length - 1];
+                const prev = edge.path[edge.path.length - 2];
+                angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+                arrowX = last.x - targetRadius * Math.cos(angle);
+                arrowY = last.y - targetRadius * Math.sin(angle);
+            } else {
+                angle = Math.atan2(target.y - source.y, target.x - source.x);
+                arrowX = target.x - targetRadius * Math.cos(angle);
+                arrowY = target.y - targetRadius * Math.sin(angle);
+            }
+
+            const headlen = 10;
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.beginPath();
+            ctx.moveTo(arrowX, arrowY);
+            ctx.lineTo(arrowX - headlen * Math.cos(angle - Math.PI / 6), arrowY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(arrowX - headlen * Math.cos(angle + Math.PI / 6), arrowY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        if (this.drawingEdgeFrom) {
+            const source = this.getNode(this.drawingEdgeFrom);
+            if (source) {
+                ctx.save();
+                ctx.strokeStyle = '#007BFF';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(source.x, source.y);
+                ctx.lineTo(this.mousePos.x, this.mousePos.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 12px Arial';
+
+        for (const node of this.nodes) {
+            if (node.hidden) continue;
+
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
+            ctx.fillStyle = node.color || '#fff';
+            ctx.fill();
+
+            const isBeingConnected = (this.drawingEdgeFrom === node.id);
+            ctx.strokeStyle = node.strokeColor || (isBeingConnected ? '#007BFF' : '#333');
+            ctx.lineWidth = node.strokeWidth || (isBeingConnected ? 3 : 2);
+            ctx.stroke();
+
+            ctx.fillStyle = node.textColor || '#333';
+            ctx.fillText(node.label, node.x, node.y);
         }
     }
 
-    new Client(url).start();
+    attachEvents(canvas) {
+        const getMousePos = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (canvas.width / rect.width),
+                y: (e.clientY - rect.top) * (canvas.height / rect.height)
+            };
+        };
 
-})()
-</script></body>
+        let clickStartX = 0, clickStartY = 0;
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        canvas.addEventListener('mousedown', e => {
+            if (!this.editable) return;
+            const pos = getMousePos(e);
+            const clickedNode = this.getNodeAt(pos.x, pos.y);
+
+            if (e.button === 0) {
+                clickStartX = pos.x; clickStartY = pos.y;
+                this.drawingEdgeFrom = null;
+                if (clickedNode) this.draggedNode = clickedNode;
+            } else if (e.button === 2) {
+                if (clickedNode) {
+                    if (this.drawingEdgeFrom === null) {
+                        this.drawingEdgeFrom = clickedNode.id;
+                        this.mousePos = pos;
+                    } else {
+                        this.addEdge(this.drawingEdgeFrom, clickedNode.id);
+                        this.drawingEdgeFrom = null;
+                    }
+                } else {
+                    this.drawingEdgeFrom = null;
+                }
+                this.draw(canvas);
+            }
+        });
+
+        canvas.addEventListener('mousemove', e => {
+            if (!this.editable) return;
+            this.mousePos = getMousePos(e);
+            if (this.draggedNode) {
+                this.draggedNode.x = this.mousePos.x;
+                this.draggedNode.y = this.mousePos.y;
+                this.draw(canvas);
+                this._triggerChange();
+            } else if (this.drawingEdgeFrom !== null) {
+                this.draw(canvas);
+            }
+        });
+
+        window.addEventListener('mouseup', e => {
+            if (!this.editable) return;
+            if (e.button === 0) {
+                if (this.draggedNode) {
+                    this.draggedNode = null;
+                } else {
+                    const pos = getMousePos(e);
+                    if (Math.sqrt((pos.x - clickStartX)**2 + (pos.y - clickStartY)**2) < 5 && e.target === canvas) {
+                        if (!this.getNodeAt(pos.x, pos.y)) this.addNode(pos.x, pos.y);
+                    }
+                }
+            }
+        });
+    }
+}
+
+// --- DIJKSTRA'S ALGORITHM ---
+function graphAlgorithm_Dijkstra(inputGraph, maxSteps, width, height) {
+    const outGraph = new Graph(false);
+    if (inputGraph.nodes.length === 0) return { graph: outGraph, log: ["Graph is empty."], maxPossibleSteps: 0, markers: {} };
+
+    inputGraph.nodes.forEach(n => outGraph.nodes.push({...n, hidden: true, color: '#fff', textColor: '#333'}));
+
+    const source = outGraph.nodes[0];
+    const dist = {}, prev = {};
+    const visited = new Set();
+    const log = ["Step 0: Initialize shortest paths distances to Infinity."];
+    const markers = { 0: "Start" };
+
+    outGraph.nodes.forEach(n => dist[n.id] = Infinity);
+    dist[source.id] = 0;
+
+    let activeVisited = new Set();
+    let activeDist = {...dist};
+    let activePrev = {...prev};
+
+    let stepCount = 0;
+
+    while (true) {
+        let u = null, minDist = Infinity;
+        outGraph.nodes.forEach(n => {
+            if (!visited.has(n.id) && dist[n.id] < minDist) { minDist = dist[n.id]; u = n; }
+        });
+
+        if (!u || minDist === Infinity) break;
+
+        visited.add(u.id);
+        stepCount++;
+
+        log.push(`Step ${stepCount}: Finalize Node ${u.label} (Distance: ${Math.round(minDist)})`);
+        markers[stepCount] = `Node ${u.label}`;
+
+        if (stepCount <= maxSteps) {
+            activeVisited.add(u.id);
+        }
+
+        const outgoingEdges = inputGraph.edges.filter(e => e.sourceId === u.id);
+        outgoingEdges.forEach(e => {
+            const vId = e.targetId;
+            if (!visited.has(vId)) {
+                const vNode = outGraph.getNode(vId);
+                const weight = Math.sqrt((u.x - vNode.x)**2 + (u.y - vNode.y)**2);
+                if (dist[u.id] + weight < dist[vId]) {
+                    dist[vId] = dist[u.id] + weight;
+                    prev[vId] = u.id;
+                }
+            }
+        });
+
+        if (stepCount <= maxSteps) {
+            outgoingEdges.forEach(e => {
+                const vId = e.targetId;
+                if (!activeVisited.has(vId)) {
+                    const vNode = outGraph.getNode(vId);
+                    const weight = Math.sqrt((u.x - vNode.x)**2 + (u.y - vNode.y)**2);
+                    if (activeDist[u.id] + weight < activeDist[vId]) {
+                        activeDist[vId] = activeDist[u.id] + weight;
+                        activePrev[vId] = u.id;
+                    }
+                }
+            });
+        }
+    }
+
+    outGraph.nodes.forEach(n => {
+        if (activeVisited.has(n.id)) { n.hidden = false; n.color = '#111'; n.textColor = '#fff'; }
+        else if (activeDist[n.id] < Infinity) { n.hidden = false; n.color = '#999'; n.textColor = '#fff'; }
+        else if (maxSteps >= 0 && n.id === source.id) { n.hidden = false; }
+    });
+
+    outGraph.nodes.forEach(n => {
+        if (activePrev[n.id]) {
+            const uId = activePrev[n.id], vId = n.id;
+            const isFinalized = activeVisited.has(uId) && activeVisited.has(vId);
+            outGraph.edges.push({ sourceId: uId, targetId: vId, color: isFinalized ? '#111' : '#aaa', width: isFinalized ? 4 : 2 });
+        }
+    });
+
+    return { graph: outGraph, log, maxPossibleSteps: stepCount, markers };
+}
+
+function graphAlgorithm_Sugiyama(inputGraph, maxSteps, width, height) {
+    const outGraph = new Graph(false);
+    if (inputGraph.nodes.length === 0) return { graph: outGraph, log: ["Graph is empty."], maxPossibleSteps: 0, markers: {} };
+
+    const log = ["Step 0: Initial Unedited State"];
+    const markers = { 0: "Start" };
+
+    let dagEdges = [];
+    let setAsideEdges = [];
+    const seenConnections = new Set();
+
+    inputGraph.edges.forEach(e => {
+        const forwardKey = `${e.sourceId}_${e.targetId}`;
+        const backwardKey = `${e.targetId}_${e.sourceId}`;
+
+        if (seenConnections.has(forwardKey)) {
+            setAsideEdges.push({...e, originalSource: e.sourceId, originalTarget: e.targetId, isDuplicate: true});
+        } else if (seenConnections.has(backwardKey)) {
+            setAsideEdges.push({...e, originalSource: e.sourceId, originalTarget: e.targetId, isReversePair: true});
+        } else {
+            seenConnections.add(forwardKey);
+            dagEdges.push({...e, isReversed: false, originalSource: e.sourceId, originalTarget: e.targetId});
+        }
+    });
+
+    inputGraph.nodes.forEach(n => {
+        outGraph.nodes.push({
+            ...n,
+            hidden: false,
+            color: '#fff',
+            textColor: '#333',
+            isDummy: false,
+            strokeColor: '#333',
+            strokeWidth: 2
+        });
+    });
+
+    if (maxSteps === 0) {
+        inputGraph.edges.forEach(e => {
+            outGraph.edges.push({ sourceId: e.sourceId, targetId: e.targetId, color: '#555', width: 2 });
+        });
+        return { graph: outGraph, log, maxPossibleSteps: 0, markers };
+    }
+
+    let stepCount = 0;
+
+    stepCount++;
+    markers[stepCount] = "1. Cycle Removal";
+    const visited = new Set(), recStack = new Set();
+    function dfs(nodeId) {
+        visited.add(nodeId); recStack.add(nodeId);
+        dagEdges.filter(e => e.sourceId === nodeId).forEach(edge => {
+            if (!visited.has(edge.targetId)) dfs(edge.targetId);
+            else if (recStack.has(edge.targetId)) {
+                edge.isReversed = true;
+                [edge.sourceId, edge.targetId] = [edge.targetId, edge.sourceId];
+            }
+        });
+        recStack.delete(nodeId);
+    }
+    outGraph.nodes.forEach(n => { if (!visited.has(n.id)) dfs(n.id); });
+    log.push(`Step ${stepCount}: Cycle removal complete (Feedback Arc Set reversed via DFS).`);
+
+    stepCount++;
+    markers[stepCount] = "2. Layering";
+    let layers = {};
+    outGraph.nodes.forEach(n => layers[n.id] = 0);
+    let changed = true, sanity = 100;
+    while(changed && sanity-- > 0) {
+        changed = false;
+        dagEdges.forEach(e => {
+            if (layers[e.sourceId] >= layers[e.targetId]) {
+                layers[e.targetId] = layers[e.sourceId] + 1;
+                changed = true;
+            }
+        });
+    }
+    let maxLayer = Math.max(...Object.values(layers).concat([0]));
+    log.push(`Step ${stepCount}: Layer assignment complete. Nodes distributed across ${maxLayer + 1} ranks.`);
+
+    let finalEdges = [];
+    let dummyMarkerAdded = false;
+    let dummyNodesTracked = [];
+
+    dagEdges.forEach(e => {
+        let u = e.sourceId, v = e.targetId;
+        let layerU = layers[u], layerV = layers[v];
+
+        if (layerV - layerU > 1) {
+            let prevId = u;
+            for (let l = layerU + 1; l < layerV; l++) {
+                stepCount++;
+                if (!dummyMarkerAdded) {
+                    markers[stepCount] = "3. Dummy Nodes";
+                    dummyMarkerAdded = true;
+                }
+
+                const dummyId = `d_${e.originalSource}_${e.originalTarget}_${l}`;
+                const srcLabel = inputGraph.getNode(e.originalSource)?.label || e.originalSource;
+                const tgtLabel = inputGraph.getNode(e.originalTarget)?.label || e.originalTarget;
+
+                log.push(`Step ${stepCount}: Inserting dummy node ⊙ for long edge ${srcLabel} → ${tgtLabel} [Layer ${l}]`);
+
+                const dummyMeta = {
+                    id: dummyId,
+                    isDummy: true,
+                    label: "⊙",
+                    x: 0,
+                    y: 0,
+                    radius: 10,
+                    color: '#ffc107',
+                    textColor: '#000',
+                    strokeColor: '#ff9800',
+                    strokeWidth: 3,
+                    stepCreated: stepCount
+                };
+
+                dummyNodesTracked.push(dummyMeta);
+                layers[dummyId] = l;
+
+                finalEdges.push({ sourceId: prevId, targetId: dummyId, parentEdge: e });
+                prevId = dummyId;
+            }
+            finalEdges.push({ sourceId: prevId, targetId: v, parentEdge: e });
+        } else {
+            finalEdges.push({ sourceId: u, targetId: v, parentEdge: e });
+        }
+    });
+
+    if (!dummyMarkerAdded) {
+        stepCount++;
+        markers[stepCount] = "3. Dummy Nodes";
+        log.push(`Step ${stepCount}: No long multi-layer edges detected. Skipping dummy node insertions.`);
+    }
+
+    dummyNodesTracked.forEach(dNode => {
+        if (maxSteps >= dNode.stepCreated) {
+            outGraph.nodes.push(dNode);
+        }
+    });
+
+    let layerGroups = Array.from({length: maxLayer + 1}, () => []);
+    outGraph.nodes.forEach(n => {
+        if (layers[n.id] !== undefined) layerGroups[layers[n.id]].push(n);
+    });
+
+    stepCount++;
+    markers[stepCount] = "4. X-Spacing";
+    log.push(`Step ${stepCount}: Adding X-spacing`);
+
+    layerGroups.forEach(g => g.forEach((n, i) => {
+        n.x = (width / (g.length + 1)) * (i + 1);
+    }));
+
+    let barycenterMarkerAdded = false;
+    let totalNodesForBarycenter = [...outGraph.nodes];
+
+    totalNodesForBarycenter.forEach((n) => {
+        stepCount++;
+        if (!barycenterMarkerAdded) {
+            markers[stepCount] = "5. Barycenter";
+            barycenterMarkerAdded = true;
+        }
+
+        const conns = finalEdges.filter(e => e.targetId === n.id).map(e => outGraph.getNode(e.sourceId));
+        let targetX = n.x;
+        if (conns.length) {
+            let validConns = conns.filter(c => c !== undefined);
+            if (validConns.length > 0) {
+                targetX = validConns.reduce((a, b) => a + b.x, 0) / validConns.length;
+            }
+        }
+
+        const nodeName = n.isDummy ? `Dummy Node [Rank ${layers[n.id]}]` : `Node ${n.label}`;
+        log.push(`Step ${stepCount}: Moving ${nodeName} to ${Math.round(targetX)} (barycenter of neighbours)`);
+
+        if (maxSteps >= stepCount) {
+            const runtimeNode = outGraph.getNode(n.id);
+            if (runtimeNode) {
+                runtimeNode.x = targetX;
+                let myLayer = layers[runtimeNode.id];
+                if (layerGroups[myLayer]) {
+                    layerGroups[myLayer].sort((a,b) => a.x - b.x).forEach((ln, lidx) => {
+                        ln.x = (width / (layerGroups[myLayer].length + 1)) * (lidx + 1);
+                    });
+                }
+            }
+        }
+    });
+
+    stepCount++;
+    markers[stepCount] = "6. Final Layout";
+    log.push(`Step ${stepCount}: Finished final layout with splines`);
+
+    const isFinalState = (maxSteps >= stepCount);
+    const layerH = height / (maxLayer + 2);
+
+    outGraph.nodes.forEach(n => {
+        n.y = layerH * (layers[n.id] + 1);
+    });
+
+    if (isFinalState) {
+        outGraph.nodes = outGraph.nodes.filter(n => !n.isDummy);
+
+        dagEdges.forEach(de => {
+            const path = [];
+            let current = de.sourceId;
+            const srcNode = outGraph.getNode(current);
+            if (srcNode) path.push({x: srcNode.x, y: srcNode.y});
+
+            let sanityLoop = 0;
+            let currentId = de.sourceId;
+
+            while(currentId !== de.targetId && sanityLoop++ < 100) {
+                let edge = finalEdges.find(fe => fe.sourceId === currentId && fe.parentEdge === de);
+                if (!edge) break;
+                currentId = edge.targetId;
+
+                const targetNodeInGraph = outGraph.getNode(currentId);
+                if (targetNodeInGraph) {
+                    path.push({x: targetNodeInGraph.x, y: targetNodeInGraph.y});
+                } else {
+                    const virtualDNode = dummyNodesTracked.find(d => d.id === currentId);
+                    if (virtualDNode) {
+                        path.push({x: virtualDNode.x, y: virtualDNode.y});
+                    }
+                }
+            }
+
+            if (de.isReversed) path.reverse();
+
+            outGraph.edges.push({
+                sourceId: de.originalSource,
+                targetId: de.originalTarget,
+                path: path,
+                color: '#555',
+                width: 2
+            });
+        });
+
+        setAsideEdges.forEach(se => {
+            let primaryEdge;
+            let pathCopy = null;
+
+            if (se.isReversePair) {
+                primaryEdge = outGraph.edges.find(e => e.sourceId === se.originalTarget && e.targetId === se.originalSource);
+                if (primaryEdge && primaryEdge.path) pathCopy = [...primaryEdge.path].reverse();
+            } else {
+                primaryEdge = outGraph.edges.find(e => e.sourceId === se.originalSource && e.targetId === se.originalTarget);
+                if (primaryEdge && primaryEdge.path) pathCopy = [...primaryEdge.path];
+            }
+
+            outGraph.edges.push({
+                sourceId: se.originalSource,
+                targetId: se.originalTarget,
+                path: pathCopy,
+                color: '#555',
+                width: 2
+            });
+        });
+    } else {
+        finalEdges.forEach(e => {
+            const s = outGraph.getNode(e.sourceId), t = outGraph.getNode(e.targetId);
+            if (s && t) {
+                outGraph.edges.push({
+                    sourceId: e.sourceId,
+                    targetId: e.targetId,
+                    color: e.parentEdge?.isReversed ? 'red' : '#555'
+                });
+            }
+        });
+        setAsideEdges.forEach(se => {
+             outGraph.edges.push({ sourceId: se.originalSource, targetId: se.originalTarget, color: '#bbb' });
+        });
+    }
+
+    return { graph: outGraph, log, maxPossibleSteps: stepCount, markers };
+}
+
+// ==========================================
+// APPLICATION WIRING
+// ==========================================
+
+const editCanvas = document.getElementById('editableCanvas');
+const algoCanvas = document.getElementById('algoCanvas');
+const slider = document.getElementById('stepSlider');
+const tickList = document.getElementById('stepticks');
+const stepForwardBtn = document.getElementById('stepForwardBtn');
+const logOutput = document.getElementById('log-output');
+const stepCounter = document.getElementById('step-counter');
+const algoSelect = document.getElementById('algo-select');
+
+let maxAlgoSteps = 0;
+
+stepForwardBtn.addEventListener('click', () => {
+    const current = parseInt(slider.value);
+    if (current < maxAlgoSteps) {
+        slider.value = current + 1;
+        refreshAlgorithmView(false);
+    }
+});
+
+function resizeCanvases() {
+    [editCanvas, algoCanvas].forEach(cvs => {
+        const rect = cvs.parentElement.getBoundingClientRect();
+        cvs.width = rect.width; cvs.height = rect.height;
+    });
+}
+
+function getActiveAlgorithm() {
+    return algoSelect.value === 'sugiyama' ? graphAlgorithm_Sugiyama : graphAlgorithm_Dijkstra;
+}
+
+function refreshAlgorithmView(resetMaxSteps = true) {
+    const algoFunc = getActiveAlgorithm();
+
+    const fullRun = algoFunc(editableGraph, Infinity, algoCanvas.width, algoCanvas.height);
+    maxAlgoSteps = fullRun.maxPossibleSteps;
+
+    if (resetMaxSteps) {
+        const previousStep = parseInt(slider.value) || 0;
+        const previousMax = parseInt(slider.max) || 0;
+        const wasAtEnd = (previousStep >= previousMax && previousMax > 0);
+
+        slider.max = maxAlgoSteps;
+
+        if (wasAtEnd) {
+            slider.value = maxAlgoSteps;
+        } else {
+            slider.value = Math.min(previousStep, maxAlgoSteps);
+        }
+
+        tickList.innerHTML = "";
+        if (fullRun.markers) {
+            for (const [stepKey, stepLabel] of Object.entries(fullRun.markers)) {
+                const optionElement = document.createElement('option');
+                optionElement.value = stepKey;
+                optionElement.label = stepLabel;
+                tickList.appendChild(optionElement);
+            }
+        }
+    }
+
+    const currentStep = parseInt(slider.value);
+    stepCounter.innerText = `Step: ${currentStep} / ${maxAlgoSteps}`;
+
+    if (currentStep >= maxAlgoSteps) {
+        stepForwardBtn.disabled = true;
+        stepForwardBtn.style.opacity = "0.4";
+        stepForwardBtn.style.cursor = "not-allowed";
+    } else {
+        stepForwardBtn.disabled = false;
+        stepForwardBtn.style.opacity = "1";
+        stepForwardBtn.style.cursor = "pointer";
+    }
+
+    const stepResult = algoFunc(editableGraph, currentStep, algoCanvas.width, algoCanvas.height);
+    stepResult.graph.draw(algoCanvas);
+
+    logOutput.innerHTML = fullRun.log.map((line, idx) => {
+        const isActive = (idx === currentStep);
+        return `<div class="log-entry ${isActive ? 'active' : ''}">> ${line}</div>`;
+    }).join('');
+
+    const logsElementsList = logOutput.querySelectorAll('.log-entry');
+    if (logsElementsList[currentStep]) {
+        logsElementsList[currentStep].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+}
+
+const editableGraph = new Graph(true, () => {
+    editableGraph.draw(editCanvas);
+    refreshAlgorithmView(true);
+});
+
+window.addEventListener('resize', () => {
+    resizeCanvases();
+    editableGraph.draw(editCanvas);
+    refreshAlgorithmView(false);
+});
+
+resizeCanvases();
+editableGraph.attachEvents(editCanvas);
+
+slider.addEventListener('input', () => refreshAlgorithmView(false));
+
+algoSelect.addEventListener('change', () => {
+    refreshAlgorithmView(true);
+});
+
+// Seed initial values
+const w = editCanvas.width, h = editCanvas.height;
+editableGraph.addNode(w * 0.2, h * 0.2, "A");
+editableGraph.addNode(w * 0.5, h * 0.2, "B");
+editableGraph.addNode(w * 0.8, h * 0.5, "C");
+editableGraph.addNode(w * 0.5, h * 0.8, "D");
+editableGraph.addNode(w * 0.8, h * 0.8, "E");
+
+editableGraph.addEdge(1, 2);
+editableGraph.addEdge(2, 3);
+editableGraph.addEdge(3, 4);
+editableGraph.addEdge(4, 1);
+editableGraph.addEdge(2, 5);
+editableGraph.addEdge(4, 5);
+
+editableGraph.draw(editCanvas);
+refreshAlgorithmView(true);
+
+function loadGraphFromMatrix(jsonString, width, height) {
+    const matrix = JSON.parse(jsonString);
+    editableGraph.nodes = [];
+    editableGraph.edges = [];
+    editableGraph.nextNodeId = 1;
+
+    const n = matrix.length;
+    for (let i = 0; i < n; i++) {
+        editableGraph.addNode(
+            Math.random() * (width - 60) + 30,
+            Math.random() * (height - 60) + 30,
+            String(i + 1)
+        );
+    }
+
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            if (matrix[i][j] === 1) {
+                editableGraph.addEdge(i + 1, j + 1);
+            }
+        }
+    }
+    editableGraph.draw(editCanvas);
+    refreshAlgorithmView(true);
+}
+
+function loadGraphFromAdjList(jsonString, width, height) {
+    const adjList = JSON.parse(jsonString);
+    editableGraph.nodes = [];
+    editableGraph.edges = [];
+    editableGraph.nextNodeId = 1;
+
+    const labelToId = {};
+    const labels = new Set(Object.keys(adjList));
+    Object.values(adjList).forEach(neighbors => {
+        neighbors.forEach(neighbor => labels.add(String(neighbor)));
+    });
+
+    labels.forEach(label => {
+        const id = editableGraph.addNode(
+            Math.random() * (width - 60) + 30,
+            Math.random() * (height - 60) + 30,
+            label
+        );
+        labelToId[label] = id;
+    });
+
+    for (const [source, targets] of Object.entries(adjList)) {
+        targets.forEach(target => {
+            editableGraph.addEdge(labelToId[source], labelToId[target]);
+        });
+    }
+    editableGraph.draw(editCanvas);
+    refreshAlgorithmView(true);
+}
+    </script>
+</body>
 </html>
